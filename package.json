@@ -10,8 +10,10 @@
     "assets": "capacitor-assets generate",
     "android:haheho": "cap sync android && cd android && ./gradlew installHahehoDebug",
     "android:inpatient": "cap sync android && cd android && ./gradlew installInpatientDebug",
+    "android:onprem": "cap sync android && cd android && ./gradlew installOnpremDebug",
     "release:android:haheho": "cap sync android && cd android && ./gradlew bundleHahehoRelease",
     "release:android:inpatient": "cap sync android && cd android && ./gradlew bundleInpatientRelease",
+    "release:android:onprem": "cap sync android && cd android && ./gradlew assembleOnpremRelease",
     "capacitor:copy:before": "node scripts/set-offline-server-url.mjs"
   },
   "dependencies": {

@@ -180,6 +180,39 @@ Icon source for the inpatient app: `assets/inpatient/icon.png`. Splash screens: 
 `android/app/src/inpatient/res/drawable*/splash.png`, iOS `ios/App/Inpatient/Splash.xcassets`
 (Haheho AI's iOS splash is in `ios/App/App/Splash.xcassets`).
 
+## On-prem app (Android only)
+
+A third Android app for hospitals that run Haheho on their own server with no internet
+(first: KNUH Ward 33). Plan and decisions: `docs/onprem-knuh-apk-plan.md`.
+
+| | On-prem |
+|---|---|
+| App ID | `ai.haheho.onprem` (not in any store; the APK is installed directly) |
+| Name / icon | Same as the inpatient app (`res.srcDirs` reuses `src/inpatient/res`) |
+| User agent | `… HahehoApp/0.1 HahehoInpatient` (same as the inpatient app) |
+| Version | Own `versionCode` / `versionName` in the `onprem` flavor: bump for every APK taken to a hospital |
+
+What's different from the store apps:
+
+- **Server address entered on the tablet.** First launch opens `www/onprem-setup.html`; the address is
+  saved and the app then loads `https://<address>/auth/login/` (`OnpremServer.java`, applied in
+  `MainActivity`). The offline page says "can't reach the hospital server" and has "change server address".
+- **Trusts certificates installed on the tablet** (`src/onprem/res/xml/network_security_config.xml`), for the
+  hospital's or the bundle's self-signed `certs/server.crt`. On the tablet: set a screen lock PIN, copy the
+  `.crt` over, then Settings → search "certificate" → **CA certificate** → Install anyway → pick the file.
+  The certificate must contain the server address (the bundle's `install.sh` does this).
+- **No push, no Firebase.** The build leaves the Firebase plugin out of the plugin list and removes
+  Firebase's start-up provider, so the app never asks for notification permission or contacts Google.
+
+```bash
+npm run android:onprem             # build + install the on-prem debug app
+npm run release:android:onprem     # signed APK → android/app/build/outputs/apk/onprem/release/
+```
+
+Release signing uses its own key: `android/keystore-onprem.properties` (not in git) pointing to
+`~/haheho-android-keys/haheho-onprem.jks`. Every update must be signed with this same key, or the
+tablet refuses to install it over the old one. Keep a backup of both files in the password manager.
+
 ## Push notifications
 
 Plugin: `@capacitor-firebase/messaging` (what the backend's `haheho-native.js` expects — not the stock

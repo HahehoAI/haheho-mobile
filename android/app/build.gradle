@@ -25,44 +25,86 @@ android {
         buildConfig = true
     }
     flavorDimensions = ["app"]
+
+    // Release signing, one key per kind of app, each read from a properties file
+    // in android/ (never in git). Without the file, that app's release build is
+    // simply left unsigned.
+    //   keystore.properties        Google Play upload key (haheho + inpatient)
+    //   keystore-onprem.properties on-prem key (APK installed directly at hospitals;
+    //                              every update must be signed with this same key)
+    def loadSigningProps = { String name ->
+        def f = rootProject.file(name)
+        def props = new Properties()
+        if (f.exists()) { f.withInputStream { props.load(it) } }
+        return f.exists() ? props : null
+    }
+    def storeSigning = loadSigningProps('keystore.properties')
+    def onpremSigning = loadSigningProps('keystore-onprem.properties')
+    signingConfigs {
+        if (storeSigning) {
+            release {
+                storeFile file(storeSigning['storeFile'])
+                storePassword storeSigning['storePassword']
+                keyAlias storeSigning['keyAlias']
+                keyPassword storeSigning['keyPassword']
+            }
+        }
+        if (onpremSigning) {
+            onprem {
+                storeFile file(onpremSigning['storeFile'])
+                storePassword onpremSigning['storePassword']
+                keyAlias onpremSigning['keyAlias']
+                keyPassword onpremSigning['keyPassword']
+            }
+        }
+    }
+
+    // Set per flavor (not on the release build type, which would override the
+    // flavor). Debug builds keep the debug key: the debug build type sets its own.
     productFlavors {
         haheho {
             // Main app for all programs.
             dimension "app"
             applicationId "ai.haheho.app"           // PERMANENT after first store upload — do not change
             buildConfigField "String", "USER_AGENT_TAG", '""'
+            buildConfigField "boolean", "ONPREM", "false"
+            if (storeSigning) { signingConfig signingConfigs.release }
         }
         inpatient {
             // Hospital inpatients only, separate store listing.
             dimension "app"
             applicationId "haheho.ai"               // = Play Console app "병동 AI 에이전트" (package locked at creation). iOS bundle ID stays ai.haheho.inpatient
             buildConfigField "String", "USER_AGENT_TAG", '"HahehoInpatient"'
+            buildConfigField "boolean", "ONPREM", "false"
+            if (storeSigning) { signingConfig signingConfigs.release }
+        }
+        onprem {
+            // Inpatient app for hospitals running Haheho on their own server with
+            // no internet (first: KNUH Ward 33). Not in any store: the APK is
+            // installed directly. Server address is entered on the tablet at first
+            // launch; no push (no Google). See docs/onprem-knuh-apk-plan.md.
+            dimension "app"
+            applicationId "ai.haheho.onprem"
+            // Own numbering (not the store apps'): bump on every APK taken to a hospital.
+            versionCode 1
+            versionName "1.0"
+            buildConfigField "String", "USER_AGENT_TAG", '"HahehoInpatient"'
+            buildConfigField "boolean", "ONPREM", "true"
+            if (onpremSigning) { signingConfig signingConfigs.onprem }
         }
     }
 
-    // Release signing: Google Play upload key, read from android/keystore.properties
-    // (not in git). Without that file, release builds are simply left unsigned.
-    def keystorePropsFile = rootProject.file('keystore.properties')
-    def keystoreProps = new Properties()
-    if (keystorePropsFile.exists()) {
-        keystorePropsFile.withInputStream { keystoreProps.load(it) }
-    }
-    signingConfigs {
-        if (keystorePropsFile.exists()) {
-            release {
-                storeFile file(keystoreProps['storeFile'])
-                storePassword keystoreProps['storePassword']
-                keyAlias keystoreProps['keyAlias']
-                keyPassword keystoreProps['keyPassword']
-            }
+    sourceSets {
+        // Same name, icons and splash as the inpatient app, plus its own
+        // src/onprem/res (certificate trust). The two folders must not define
+        // the same resource.
+        onprem {
+            res.srcDirs = ['src/inpatient/res', 'src/onprem/res']
         }
     }
 
     buildTypes {
         release {
-            if (keystorePropsFile.exists()) {
-                signingConfig signingConfigs.release
-            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
@@ -88,6 +130,35 @@ dependencies {
 }
 
 apply from: 'capacitor.build.gradle'
+
+// On-prem: leave the push plugin out entirely, so the app never asks for the
+// notification permission and never starts Firebase (no Google on the hospital
+// network). Capacitor loads plugins from assets/capacitor.plugins.json, which
+// `npx cap sync` writes into src/main; the onprem build gets a generated copy
+// without Firebase, which takes priority over the src/main one.
+abstract class OnpremPluginListTask extends DefaultTask {
+    @InputFile abstract RegularFileProperty getPluginList()
+    @OutputDirectory abstract DirectoryProperty getOutputDir()
+
+    @TaskAction
+    void run() {
+        def plugins = new groovy.json.JsonSlurper().parse(pluginList.get().asFile)
+            .findAll { !it.pkg.startsWith('@capacitor-firebase/') }
+        def out = outputDir.get().file('capacitor.plugins.json').asFile
+        out.parentFile.mkdirs()
+        out.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(plugins))
+    }
+}
+def onpremPluginList = tasks.register('onpremPluginList', OnpremPluginListTask) {
+    pluginList = file('src/main/assets/capacitor.plugins.json')
+}
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        if (variant.flavorName == 'onprem') {
+            variant.sources.assets.addGeneratedSourceDirectory(onpremPluginList, { it.outputDir })
+        }
+    }
+}
 
 try {
     def servicesJSON = file('google-services.json')

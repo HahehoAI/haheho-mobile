@@ -4,6 +4,7 @@ node_modules/
 
 # Release signing — never commit (see README "Release signing")
 android/keystore.properties
+android/keystore-onprem.properties
 *.jks
 *.keystore
 

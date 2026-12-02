@@ -15,14 +15,17 @@ import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
 
 /**
- * Shared by both apps (haheho + inpatient flavors).
+ * Shared by all apps (haheho, inpatient and onprem flavors).
  *
  * The web config (server URL, base user agent "HahehoApp/x.y", plugins) comes
  * from capacitor.config.ts via `npx cap sync` and is the same for every
- * flavor. The only per-app difference is BuildConfig.USER_AGENT_TAG, which is
- * appended after the base user agent so the server can tell the apps apart
- * (e.g. "... HahehoApp/0.1 HahehoInpatient"). The base "HahehoApp/" marker is
- * always kept: the server detects the native app by it.
+ * flavor. Per-app differences are applied to it here at start-up:
+ * - BuildConfig.USER_AGENT_TAG is appended after the base user agent so the
+ *   server can tell the apps apart (e.g. "... HahehoApp/0.1 HahehoInpatient").
+ *   The base "HahehoApp/" marker is always kept: the server detects the native
+ *   app by it.
+ * - The onprem app (BuildConfig.ONPREM) loads the hospital server entered on
+ *   the tablet instead of server.url (see OnpremServer).
  */
 public class MainActivity extends BridgeActivity {
 
@@ -30,12 +33,15 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        if (!BuildConfig.USER_AGENT_TAG.isEmpty()) {
+        if (!BuildConfig.USER_AGENT_TAG.isEmpty() || BuildConfig.ONPREM) {
             // Must be set before super.onCreate(), which builds the bridge.
             // null (on any error) falls back to the plain synced config.
-            config = configWithUserAgentTag(BuildConfig.USER_AGENT_TAG);
+            config = customizedConfig();
         }
         super.onCreate(savedInstanceState);
+        if (BuildConfig.ONPREM && bridge != null) {
+            bridge.setWebViewClient(new OnpremServer.WebViewClient(bridge, this));
+        }
         createNotificationChannel();
     }
 
@@ -55,14 +61,20 @@ public class MainActivity extends BridgeActivity {
         getSystemService(NotificationManager.class).createNotificationChannel(channel);
     }
 
-    /** The synced capacitor.config.json with `tag` appended to the user agent. */
-    private CapConfig configWithUserAgentTag(String tag) {
+    /** The synced capacitor.config.json with this app's differences applied. */
+    private CapConfig customizedConfig() {
         try {
             JSONObject json = new JSONObject(readAsset(CONFIG_FILE));
-            appendTag(json, tag);
-            JSONObject android = json.optJSONObject("android");
-            if (android != null && android.has("appendUserAgent")) {
-                appendTag(android, tag);
+            String tag = BuildConfig.USER_AGENT_TAG;
+            if (!tag.isEmpty()) {
+                appendTag(json, tag);
+                JSONObject android = json.optJSONObject("android");
+                if (android != null && android.has("appendUserAgent")) {
+                    appendTag(android, tag);
+                }
+            }
+            if (BuildConfig.ONPREM) {
+                OnpremServer.applyTo(this, json);
             }
 
             File dir = new File(getFilesDir(), "capacitor-config");
@@ -74,7 +86,7 @@ public class MainActivity extends BridgeActivity {
             }
             return CapConfig.loadFromFile(this, dir.getAbsolutePath());
         } catch (Exception e) {
-            Logger.error("Could not add user agent tag; using default config", e);
+            Logger.error("Could not customize the app config; using default config", e);
             return null;
         }
     }
