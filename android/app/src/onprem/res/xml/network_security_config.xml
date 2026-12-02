@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  On-prem app only. The hospital server uses a certificate from the hospital's IT
+  or a self-signed one (certs/server.crt from the on-prem bundle), not a public CA.
+  It is installed on each tablet on install day (Settings > Security > Install
+  certificate > CA certificate), so trust certificates installed there ("user")
+  as well as the built-in ones. Plain http stays blocked.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

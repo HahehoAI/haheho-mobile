@@ -4,6 +4,9 @@
   Capacitor shows this (server.errorPath in capacitor.config.ts) instead of the
   WebView's error page when the site fails to load. "Try again" goes back to the
   server URL written into this file on every `npx cap sync`.
+  The on-prem app instead passes ?onprem=1&server=<start URL> (OnpremServer.java),
+  which switches the text to "can't reach the hospital server" and adds a
+  "change server address" button.
 -->
 <html lang="ko">
 <head>
@@ -85,6 +88,16 @@
       font-size: 14px;
       color: var(--muted);
     }
+    button.secondary {
+      background: transparent;
+      color: var(--muted);
+      font-weight: 500;
+      font-size: 15px;
+      min-height: 44px;
+      margin-top: 8px;
+      text-decoration: underline;
+    }
+    [hidden] { display: none !important; }
   </style>
 </head>
 <body>
@@ -104,6 +117,7 @@
     <p id="body"></p>
     <button id="retry" type="button"></button>
     <div class="note" id="note" role="status" aria-live="polite"></div>
+    <button id="changeServer" class="secondary" type="button" hidden></button>
   </main>
 
   <script>
@@ -124,6 +138,30 @@
         connecting: 'Connecting…',
         stillOffline: "Still not connected. Please try again in a moment."
       };
+
+      // On-prem app: the server address is only known at runtime.
+      var params = new URLSearchParams(window.location.search);
+      var onprem = params.get('onprem') === '1';
+      if (params.get('server')) window.HAHEHO_SERVER_URL = params.get('server');
+      if (onprem) {
+        if (ko) {
+          t.title = '병원 서버에 연결할 수 없어요';
+          t.body = '태블릿이 병원 Wi‑Fi에 연결되어 있는지 확인한 후 다시 시도해 주세요. 계속 안 되면 병동 직원에게 알려 주세요.';
+          t.changeServer = '서버 주소 변경';
+        } else {
+          t.title = "Can't reach the hospital server";
+          t.body = 'Check that the tablet is on the hospital Wi‑Fi, then try again. If it keeps happening, please tell the ward staff.';
+          t.changeServer = 'Change server address';
+        }
+        var change = document.getElementById('changeServer');
+        change.textContent = t.changeServer;
+        change.hidden = false;
+        change.addEventListener('click', function () {
+          // Handled by the app (OnpremServer.java): forgets the address and opens
+          // the setup page, which offers the old one back.
+          window.location.href = '/_onprem/reset';
+        });
+      }
 
       document.documentElement.lang = t.lang;
       document.title = t.title;
