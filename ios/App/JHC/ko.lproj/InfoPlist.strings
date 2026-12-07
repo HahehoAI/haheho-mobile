@@ -1,0 +1,4 @@
+/* JHC 앱 전용 — 이 타깃에서 App/Info.plist 값을 덮어씁니다. 이름은 임시이며 한국어 이름이 정해지면 바꿉니다. */
+"CFBundleDisplayName" = "Otonari-san";
+"NSCameraUsageDescription" = "코드 스캔을 위해 카메라를 사용합니다.";
+"NSMicrophoneUsageDescription" = "음성 대화 및 음성 입력을 위해 마이크를 사용합니다.";

@@ -15,7 +15,7 @@ import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
 
 /**
- * Shared by all apps (haheho, inpatient and onprem flavors).
+ * Shared by all apps (haheho, inpatient, onprem and jhc flavors).
  *
  * The web config (server URL, base user agent "HahehoApp/x.y", plugins) comes
  * from capacitor.config.ts via `npx cap sync` and is the same for every
@@ -26,6 +26,8 @@ import org.json.JSONObject;
  *   app by it.
  * - The onprem app (BuildConfig.ONPREM) loads the hospital server entered on
  *   the tablet instead of server.url (see OnpremServer).
+ * - An app with its own BuildConfig.START_URL (jhc) opens that page instead of
+ *   server.url + appStartPath. It can carry a query (a unit's sign-in link).
  */
 public class MainActivity extends BridgeActivity {
 
@@ -33,7 +35,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        if (!BuildConfig.USER_AGENT_TAG.isEmpty() || BuildConfig.ONPREM) {
+        if (!BuildConfig.USER_AGENT_TAG.isEmpty() || BuildConfig.ONPREM || !BuildConfig.START_URL.isEmpty()) {
             // Must be set before super.onCreate(), which builds the bridge.
             // null (on any error) falls back to the plain synced config.
             config = customizedConfig();
@@ -73,6 +75,9 @@ public class MainActivity extends BridgeActivity {
                     appendTag(android, tag);
                 }
             }
+            if (!BuildConfig.START_URL.isEmpty()) {
+                applyStartUrl(json, BuildConfig.START_URL);
+            }
             if (BuildConfig.ONPREM) {
                 OnpremServer.applyTo(this, json);
             }
@@ -89,6 +94,23 @@ public class MainActivity extends BridgeActivity {
             Logger.error("Could not customize the app config; using default config", e);
             return null;
         }
+    }
+
+    /**
+     * Opens `startUrl` (e.g. https://host/auth/login/?token=...) instead of
+     * server.url + appStartPath. Navigation stays inside the app for that host,
+     * and the offline page's "Try again" returns to the same link.
+     */
+    private static void applyStartUrl(JSONObject config, String startUrl) throws Exception {
+        JSONObject server = config.optJSONObject("server");
+        if (server == null) {
+            server = new JSONObject();
+            config.put("server", server);
+        }
+        String errorPath = server.optString("errorPath", "offline.html");
+        server.put("url", startUrl);
+        server.remove("appStartPath");
+        server.put("errorPath", errorPath + "?server=" + android.net.Uri.encode(startUrl));
     }
 
     private static void appendTag(JSONObject obj, String tag) throws Exception {

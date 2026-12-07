@@ -1,0 +1,6 @@
+{
+  "_comment": "JHC test app (Selg project). Read by android/app/build.gradle and scripts/write-ios-app-configs.mjs. Never put the project's real name in anything public (app ID, store text, user agent).",
+  "startUrl": "https://selg-dev.haheho.ai/auth/login/?token=eoTSQQSfqUGe3RSUkYEkGuPneWy2wZKNOLgZAO2ADUE",
+  "userAgentTag": "HahehoJHC",
+  "push": false
+}
