@@ -11,10 +11,13 @@
     "android:haheho": "cap sync android && cd android && ./gradlew installHahehoDebug",
     "android:inpatient": "cap sync android && cd android && ./gradlew installInpatientDebug",
     "android:onprem": "cap sync android && cd android && ./gradlew installOnpremDebug",
+    "android:jhc": "cap sync android && cd android && ./gradlew installJhcDebug",
     "release:android:haheho": "cap sync android && cd android && ./gradlew bundleHahehoRelease",
     "release:android:inpatient": "cap sync android && cd android && ./gradlew bundleInpatientRelease",
     "release:android:onprem": "cap sync android && cd android && ./gradlew assembleOnpremRelease",
-    "capacitor:copy:before": "node scripts/set-offline-server-url.mjs"
+    "release:android:jhc": "cap sync android && cd android && ./gradlew bundleJhcRelease",
+    "capacitor:copy:before": "node scripts/set-offline-server-url.mjs",
+    "capacitor:copy:after": "node scripts/write-ios-app-configs.mjs"
   },
   "dependencies": {
     "@capacitor-firebase/messaging": "^8.6.0",

@@ -1,0 +1,4 @@
+/* JHC アプリ専用 — このターゲットでは App/Info.plist の値を上書きします。名前は仮です。 */
+"CFBundleDisplayName" = "おとなりさん";
+"NSCameraUsageDescription" = "コードの読み取りにカメラを使用します。";
+"NSMicrophoneUsageDescription" = "音声での会話と音声入力のためにマイクを使用します。";

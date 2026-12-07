@@ -1,0 +1,4 @@
+/* JHC app only — overrides App/Info.plist for this target. Temporary name. */
+"CFBundleDisplayName" = "Otonari-san";
+"NSCameraUsageDescription" = "Uses the camera to scan codes.";
+"NSMicrophoneUsageDescription" = "Uses the microphone for voice conversations and voice input.";

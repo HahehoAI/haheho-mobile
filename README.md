@@ -180,6 +180,38 @@ Icon source for the inpatient app: `assets/inpatient/icon.png`. Splash screens: 
 `android/app/src/inpatient/res/drawable*/splash.png`, iOS `ios/App/Inpatient/Splash.xcassets`
 (Haheho AI's iOS splash is in `ios/App/App/Splash.xcassets`).
 
+## JHC app (test app, iOS + Android)
+
+A third store app for a partner research project. **Internal name only:** never put the project's or
+the partner's name in anything public (app ID, store text, user agent). First a test version on
+the project's dev server; Apple unlisted, Google testing tracks.
+
+| | JHC |
+|---|---|
+| App ID | `ai.haheho.jhc` (both stores; permanent after first upload) |
+| Opens | the unit's sign-in link in `app-configs/jhc.json` (`startUrl`), not `server.url` |
+| User agent | `… HahehoApp/0.1 HahehoJHC` |
+| Push / camera | none for now (no Firebase plugin, no camera permission on Android) |
+| Name / icon | temporary: おとなりさん (JA) / Otonari-san (other languages), icon by Regine in `assets/jhc/` |
+
+- **Settings live in `app-configs/jhc.json`.** Android reads it in `build.gradle` (`START_URL`,
+  `USER_AGENT_TAG`); iOS gets its own `ios/App/JHC/capacitor.config.json`, written from the synced App
+  one after every `npx cap sync` (`scripts/write-ios-app-configs.mjs`, not in git). iOS can't add a
+  `?token=` through `appStartPath`, so the whole link becomes that app's `server.url`, with its host in
+  `allowNavigation`.
+- **Offline page** retries the app's own link: Android passes it as `?server=`, iOS as
+  `window.HAHEHO_APP_START_URL` (`HahehoBridgeViewController`).
+- **Android:** flavor `jhc` (`src/jhc`: name, icons, splash, manifest removing camera + Firebase start-up).
+  **iOS:** target/scheme `JHC` (`ios/App/JHC`: name + permission texts in en/ja/ko, splash, config).
+- **Icons:** `python3 scripts/make-app-icons.py jhc <1024px icon.png> "<#background>"
+  [--foreground <logo on transparent.png>]` writes every Android and iOS size. Source: `assets/jhc/`.
+
+```bash
+npm run android:jhc               # build + install on the emulator/phone
+npm run release:android:jhc       # Play bundle → android/app/build/outputs/bundle/jhcRelease/
+npx cap sync ios && npx cap open ios   # then scheme JHC
+```
+
 ## On-prem app (Android only)
 
 A third Android app for hospitals that run Haheho on their own server with no internet

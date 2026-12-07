@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Shown on phones set to Japanese. Temporary name. -->
+<resources>
+    <string name="app_name">おとなりさん</string>
+    <string name="title_activity_main">おとなりさん</string>
+</resources>

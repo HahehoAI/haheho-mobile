@@ -11,3 +11,6 @@ capacitor-cordova-ios-plugins
 # Generated Config files
 App/App/capacitor.config.json
 App/App/config.xml
+
+# Per-app iOS configs, made from App/capacitor.config.json at sync (scripts/write-ios-app-configs.mjs)
+App/*/capacitor.config.json

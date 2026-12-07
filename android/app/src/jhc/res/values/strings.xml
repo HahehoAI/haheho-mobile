@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- JHC app overrides of src/main/res/values/strings.xml. Temporary name from Regine (2026-12-07). -->
+<resources>
+    <string name="app_name">Otonari-san</string>
+    <string name="title_activity_main">Otonari-san</string>
+    <string name="package_name">ai.haheho.jhc</string>
+    <string name="custom_url_scheme">ai.haheho.jhc</string>
+</resources>

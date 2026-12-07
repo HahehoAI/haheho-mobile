@@ -38,6 +38,12 @@ android {
         if (f.exists()) { f.withInputStream { props.load(it) } }
         return f.exists() ? props : null
     }
+    // Per-app settings shared with iOS (scripts/write-ios-app-configs.mjs).
+    def appConfig = { String name ->
+        new groovy.json.JsonSlurper().parse(rootProject.file("../app-configs/${name}.json"))
+    }
+    def jhcConfig = appConfig('jhc')
+
     def storeSigning = loadSigningProps('keystore.properties')
     def onpremSigning = loadSigningProps('keystore-onprem.properties')
     signingConfigs {
@@ -68,6 +74,7 @@ android {
             applicationId "ai.haheho.app"           // PERMANENT after first store upload — do not change
             buildConfigField "String", "USER_AGENT_TAG", '""'
             buildConfigField "boolean", "ONPREM", "false"
+            buildConfigField "String", "START_URL", '""'
             if (storeSigning) { signingConfig signingConfigs.release }
         }
         inpatient {
@@ -76,6 +83,7 @@ android {
             applicationId "haheho.ai"               // = Play Console app "병동 AI 에이전트" (package locked at creation). iOS bundle ID stays ai.haheho.inpatient
             buildConfigField "String", "USER_AGENT_TAG", '"HahehoInpatient"'
             buildConfigField "boolean", "ONPREM", "false"
+            buildConfigField "String", "START_URL", '""'
             if (storeSigning) { signingConfig signingConfigs.release }
         }
         onprem {
@@ -90,7 +98,21 @@ android {
             versionName "1.0"
             buildConfigField "String", "USER_AGENT_TAG", '"HahehoInpatient"'
             buildConfigField "boolean", "ONPREM", "true"
+            buildConfigField "String", "START_URL", '""'
             if (onpremSigning) { signingConfig signingConfigs.onprem }
+        }
+        jhc {
+            // Test app for the Selg project (internal name only: keep it out of
+            // anything public). Opens its own server's sign-in link instead of
+            // server.url; no push for now. Settings: app-configs/jhc.json.
+            dimension "app"
+            applicationId "ai.haheho.jhc"          // PERMANENT after first store upload — do not change
+            versionCode 1
+            versionName "1.0"
+            buildConfigField "String", "USER_AGENT_TAG", "\"${jhcConfig.userAgentTag}\""
+            buildConfigField "boolean", "ONPREM", "false"
+            buildConfigField "String", "START_URL", "\"${jhcConfig.startUrl}\""
+            if (storeSigning) { signingConfig signingConfigs.release }
         }
     }
 
@@ -101,6 +123,7 @@ android {
         onprem {
             res.srcDirs = ['src/inpatient/res', 'src/onprem/res']
         }
+        // jhc uses its own src/jhc (default), nothing shared with inpatient.
     }
 
     buildTypes {
@@ -131,12 +154,16 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
-// On-prem: leave the push plugin out entirely, so the app never asks for the
-// notification permission and never starts Firebase (no Google on the hospital
-// network). Capacitor loads plugins from assets/capacitor.plugins.json, which
-// `npx cap sync` writes into src/main; the onprem build gets a generated copy
-// without Firebase, which takes priority over the src/main one.
-abstract class OnpremPluginListTask extends DefaultTask {
+// Apps without push (onprem: no Google on the hospital network; jhc: not yet):
+// leave the push plugin out entirely, so the app never asks for the
+// notification permission and never starts Firebase. Capacitor loads plugins
+// from assets/capacitor.plugins.json, which `npx cap sync` writes into
+// src/main; these builds get a generated copy without Firebase, which takes
+// priority over the src/main one. (Each also removes Firebase's start-up
+// provider in its own src/<flavor>/AndroidManifest.xml.)
+def flavorsWithoutPush = ['onprem', 'jhc']
+
+abstract class NoPushPluginListTask extends DefaultTask {
     @InputFile abstract RegularFileProperty getPluginList()
     @OutputDirectory abstract DirectoryProperty getOutputDir()
 
@@ -149,13 +176,13 @@ abstract class OnpremPluginListTask extends DefaultTask {
         out.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(plugins))
     }
 }
-def onpremPluginList = tasks.register('onpremPluginList', OnpremPluginListTask) {
+def noPushPluginList = tasks.register('noPushPluginList', NoPushPluginListTask) {
     pluginList = file('src/main/assets/capacitor.plugins.json')
 }
 androidComponents {
     onVariants(selector().all()) { variant ->
-        if (variant.flavorName == 'onprem') {
-            variant.sources.assets.addGeneratedSourceDirectory(onpremPluginList, { it.outputDir })
+        if (flavorsWithoutPush.contains(variant.flavorName)) {
+            variant.sources.assets.addGeneratedSourceDirectory(noPushPluginList, { it.outputDir })
         }
     }
 }

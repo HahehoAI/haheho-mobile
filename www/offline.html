@@ -4,7 +4,8 @@
   Capacitor shows this (server.errorPath in capacitor.config.ts) instead of the
   WebView's error page when the site fails to load. "Try again" goes back to the
   server URL written into this file on every `npx cap sync`.
-  The on-prem app instead passes ?onprem=1&server=<start URL> (OnpremServer.java),
+  Apps with their own start page pass it in instead (?server=… on Android,
+  window.HAHEHO_APP_START_URL on iOS). The on-prem app also passes ?onprem=1 (OnpremServer.java),
   which switches the text to "can't reach the hospital server" and adds a
   "change server address" button.
 -->
@@ -55,7 +56,7 @@
       line-height: 1.35;
       font-weight: 700;
       margin: 0 0 10px;
-      word-break: keep-all;
+      text-wrap: balance;
     }
     p {
       font-size: 16px;
@@ -63,7 +64,6 @@
       color: var(--muted);
       margin: 0 0 32px;
       max-width: 320px;
-      word-break: keep-all;
     }
     button {
       appearance: none;
@@ -82,6 +82,8 @@
     }
     button:active { opacity: 0.85; }
     button[disabled] { opacity: 0.6; }
+    /* Korean wraps between words; Japanese has no spaces and must wrap anywhere. */
+    html[lang="ko"] h1, html[lang="ko"] p { word-break: keep-all; }
     .note {
       min-height: 22px;
       margin-top: 14px;
@@ -122,7 +124,9 @@
 
   <script>
     (function () {
-      var ko = /^ko\b/i.test(navigator.language || '');
+      var lang = (navigator.language || '').toLowerCase();
+      var ko = /^ko\b/.test(lang);
+      var ja = /^ja\b/.test(lang);
       var t = ko ? {
         lang: 'ko',
         title: '인터넷에 연결되어 있지 않아요',
@@ -130,6 +134,13 @@
         retry: '다시 시도',
         connecting: '연결 중…',
         stillOffline: '아직 연결되지 않았어요. 잠시 후 다시 시도해 주세요.'
+      } : ja ? {
+        lang: 'ja',
+        title: 'インターネットに接続できません',
+        body: 'Wi‑Fiまたはモバイルデータの接続を確認してから、もう一度お試しください。',
+        retry: 'もう一度試す',
+        connecting: '接続中…',
+        stillOffline: 'まだ接続できません。しばらくしてからもう一度お試しください。'
       } : {
         lang: 'en',
         title: "You're offline",
@@ -139,9 +150,12 @@
         stillOffline: "Still not connected. Please try again in a moment."
       };
 
-      // On-prem app: the server address is only known at runtime.
+      // Apps whose start page differs from server.url pass it in: Android as
+      // ?server=… (MainActivity / OnpremServer), iOS as window.HAHEHO_APP_START_URL
+      // (HahehoBridgeViewController). Otherwise the value written at `npx cap sync` stays.
       var params = new URLSearchParams(window.location.search);
       var onprem = params.get('onprem') === '1';
+      if (window.HAHEHO_APP_START_URL) window.HAHEHO_SERVER_URL = window.HAHEHO_APP_START_URL;
       if (params.get('server')) window.HAHEHO_SERVER_URL = params.get('server');
       if (onprem) {
         if (ko) {
