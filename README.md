@@ -229,10 +229,14 @@ What's different from the store apps:
 - **Server address entered on the tablet.** First launch opens `www/onprem-setup.html`; the address is
   saved and the app then loads `https://<address>/auth/login/` (`OnpremServer.java`, applied in
   `MainActivity`). The offline page says "can't reach the hospital server" and has "change server address".
-- **Trusts certificates installed on the tablet** (`src/onprem/res/xml/network_security_config.xml`), for the
-  hospital's or the bundle's self-signed `certs/server.crt`. On the tablet: set a screen lock PIN, copy the
-  `.crt` over, then Settings → search "certificate" → **CA certificate** → Install anyway → pick the file.
-  The certificate must contain the server address (the bundle's `install.sh` does this).
+- **Remembers the server's own certificate (build 2+).** The bundle's `install.sh` makes a self-signed
+  certificate that Android doesn't trust. Nothing is installed on the tablet (so no screen-lock PIN): when
+  the address is entered, the app reads the server's certificate and saves its SHA-256 fingerprint, then
+  accepts exactly that certificate from exactly that address (`OnpremServer.onReceivedSslError`). Any other
+  certificate is refused; if the server's certificate is replaced, the tablet shows the offline page →
+  **change server address** → connect remembers the new one. A certificate Android already trusts (public,
+  or installed on the tablet via Settings → CA certificate) still works as before
+  (`src/onprem/res/xml/network_security_config.xml`).
 - **No push, no Firebase.** The build leaves the Firebase plugin out of the plugin list and removes
   Firebase's start-up provider, so the app never asks for notification permission or contacts Google.
 

@@ -2,9 +2,11 @@
 <!--
   On-prem app only: first-launch screen asking for the hospital server address.
   The onprem Android build (BuildConfig.ONPREM) opens this page while no address
-  is saved (OnpremServer.java). Saving navigates to https://localhost/_onprem/set?url=…,
-  which the app handles: it stores the address and reloads into
-  https://<address>/auth/login/. The store apps ship this file but never open it.
+  is saved (OnpremServer.java). "Connect" navigates to https://localhost/_onprem/connect?url=…,
+  which the app handles: it reaches the server, remembers its certificate, stores the
+  address and reloads into https://<address>/auth/login/. If the server can't be reached
+  it reopens this page with ?failed=<address>. "Save anyway" uses /_onprem/set?url=….
+  The store apps ship this file but never open it.
 -->
 <html lang="ko">
 <head>
@@ -147,8 +149,8 @@
         connect: '연결',
         checking: '확인 중…',
         invalid: '주소를 다시 확인해 주세요. 예: 10.0.0.5 또는 haheho.hospital.local',
-        failed: '연결할 수 없어요. 주소가 맞는지, 태블릿이 병원 Wi‑Fi에 연결되어 있는지, ' +
-                '서버 인증서가 설치되어 있는지(설정 → 보안 → 인증서 설치) 확인해 주세요.',
+        failed: '연결할 수 없어요. 주소(포트 포함)가 맞는지, 태블릿이 서버에 접속되는 ' +
+                '병원 Wi‑Fi에 연결되어 있는지 확인해 주세요.',
         saveAnyway: '그래도 이 주소로 저장',
         goBack: function (a) { return '이전 주소로 돌아가기 (' + a + ')'; }
       } : {
@@ -159,8 +161,8 @@
         connect: 'Connect',
         checking: 'Checking…',
         invalid: 'Please check the address. For example: 10.0.0.5 or haheho.hospital.local',
-        failed: "Couldn't connect. Check the address, that the tablet is on the hospital Wi‑Fi, " +
-                'and that the server certificate is installed (Settings → Security → Install certificate).',
+        failed: "Couldn't connect. Check the address (including the port, if any) and that " +
+                'the tablet is on the hospital Wi‑Fi that can reach the server.',
         saveAnyway: 'Save this address anyway',
         goBack: function (a) { return 'Go back to the previous address (' + a + ')'; }
       };
@@ -196,21 +198,15 @@
         }
       }
 
-      function save(origin) {
-        // Handled by the app (OnpremServer.java), which then reloads.
-        window.location.href = '/_onprem/set?url=' + encodeURIComponent(origin);
+      // Both handled by the app (OnpremServer.java), which then reloads.
+      // connect: reaches the server and remembers its certificate first.
+      function connect(origin) {
+        window.location.href = '/_onprem/connect?url=' + encodeURIComponent(origin);
       }
 
-      // Resolves if the server answers over trusted HTTPS (any status), rejects
-      // if it can't be reached or its certificate isn't trusted.
-      function check(origin) {
-        var controller = window.AbortController ? new AbortController() : null;
-        var timer = setTimeout(function () { if (controller) controller.abort(); }, 10000);
-        return fetch(origin + '/auth/login/?setup-check=' + Date.now(), {
-          mode: 'no-cors',
-          cache: 'no-store',
-          signal: controller ? controller.signal : undefined
-        }).then(function () { clearTimeout(timer); }, function (err) { clearTimeout(timer); throw err; });
+      // set: saves without checking ("save anyway").
+      function save(origin) {
+        window.location.href = '/_onprem/set?url=' + encodeURIComponent(origin);
       }
 
       var pending = null;
@@ -229,28 +225,32 @@
         btn.disabled = true;
         btn.textContent = t.checking;
         note.textContent = '';
-        check(origin).then(function () {
-          save(origin);
-        }, function () {
-          btn.disabled = false;
-          btn.textContent = t.connect;
-          note.textContent = t.failed;
-          note.classList.add('error');
-          saveAnyway.hidden = false;
-        });
+        connect(origin);
       });
 
       saveAnyway.addEventListener('click', function () {
         if (pending) save(pending);
       });
 
+      var params = new URLSearchParams(window.location.search);
+
       // After "Change server address" on the offline page, offer the old one back.
-      var last = normalize(new URLSearchParams(window.location.search).get('last'));
+      var last = normalize(params.get('last'));
       if (last) {
         input.value = last.replace(/^https:\/\//, '');
         goBack.textContent = t.goBack(last.replace(/^https:\/\//, ''));
         goBack.hidden = false;
-        goBack.addEventListener('click', function () { save(last); });
+        goBack.addEventListener('click', function () { connect(last); });
+      }
+
+      // The app couldn't reach the address typed last time (OnpremServer.connect).
+      var failed = normalize(params.get('failed'));
+      if (failed) {
+        pending = failed;
+        input.value = failed.replace(/^https:\/\//, '');
+        note.textContent = t.failed;
+        note.classList.add('error');
+        saveAnyway.hidden = false;
       }
     })();
   </script>
